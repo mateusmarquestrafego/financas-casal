@@ -197,7 +197,7 @@ export function TxForm({ tx, defaultKind = 'expense' }) {
           <input type="checkbox" className="switch" checked={!!f.eventual} onChange={(e) => set('eventual')(e.target.checked)} />
         </label>
       )}
-      {!editing && n === 1 && (
+      {((!editing && n === 1) || (editing && !tx.recurring_id && !tx.group_id && !tx.loan_id)) && (
         <label className="switch-row">
           <span>Repetir todo mês <small className="muted">(conta fixa / salário)</small></span>
           <input type="checkbox" className="switch" checked={f.repeat} onChange={(e) => set('repeat')(e.target.checked)} />

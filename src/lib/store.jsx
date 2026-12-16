@@ -182,7 +182,22 @@ export function DataProvider({ session, initial, onLeft, children }) {
           if (other.length) patch.recurring_id = null
         }
       }
+      // lançamento avulso que passou a "repetir todo mês": vira conta fixa
+      let newRec = null
+      if (f.repeat && !tx.recurring_id && !tx.group_id && !tx.loan_id) {
+        newRec = {
+          id: uid(), household_id: hid, kind: tx.kind, description: patch.description, amount: patch.amount,
+          category: patch.category, day: Number(f.date.slice(8, 10)), person_id: patch.person_id, card_id: patch.card_id,
+          start_month: f.date.slice(0, 7), end_month: null, active: true, skip_months: [], eventual: patch.eventual
+        }
+        patch.recurring_id = newRec.id
+        generating.current.add(newRec.id + patch.month)
+      }
       await guard(async () => {
+        if (newRec) {
+          await backend.insert('recurrings', [newRec])
+          local('recurrings', (l) => [...l, newRec])
+        }
         if (rec) {
           await backend.update('recurrings', [rec.id], recPatch)
           local('recurrings', (l) => l.map((x) => (x.id === rec.id ? { ...x, ...recPatch } : x)))

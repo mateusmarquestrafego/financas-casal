@@ -81,7 +81,7 @@ export default function Receivables({ back }) {
                   ))}
                 </div>
               )}
-              <p className="muted small recv-tip">Toque no ✓ quando o dinheiro cair. Se o valor veio diferente, toque no lançamento para ajustar antes.</p>
+              <p className="muted small recv-tip">Toque no ✓ quando o dinheiro cair. Toque no nome do cliente para editar valor, data, excluir ou tornar fixo (repetir todo mês).</p>
             </motion.section>
 
             {maybe.length > 0 && (

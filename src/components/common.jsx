@@ -86,6 +86,7 @@ export function TxRow({ tx, onClick, showDate = false }) {
           {card && <span className="tag"><CreditCard size={11} /> {card.name}</span>}
           {tx.installments && <span className="tag">{tx.installment}/{tx.installments}</span>}
           {tx.recurring_id && <span className="tag"><Repeat size={11} /></span>}
+          {income && !tx.recurring_id && !tx.group_id && <span className="tag">avulso</span>}
           {tx.loan_id && <span className="tag"><Landmark size={11} /></span>}
           {income && tx.eventual && <span className="tag ev">eventual</span>}
           {overdue && <span className={`tag ${income && tx.eventual ? '' : 'late'}`}>{income ? 'não recebido' : 'atrasado'}</span>}
