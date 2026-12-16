@@ -11,6 +11,7 @@ export const EXPENSE_CATS = [
   { id: 'compras', label: 'Compras', emoji: '🛍️', color: '#d946ef' },
   { id: 'assinaturas', label: 'Assinaturas', emoji: '📺', color: '#14b8a6' },
   { id: 'pets', label: 'Pets', emoji: '🐾', color: '#a3e635' },
+  { id: 'impostos', label: 'Impostos (DAS, IPTU, IPVA)', short: 'Impostos', emoji: '🧾', color: '#eab308' },
   { id: 'emprestimo', label: 'Empréstimos', emoji: '🏦', color: '#ef4444' },
   { id: 'financiamento', label: 'Financiamentos', emoji: '🚙', color: '#fb7185' },
   { id: 'outros', label: 'Outros', emoji: '📦', color: '#94a3b8' }
