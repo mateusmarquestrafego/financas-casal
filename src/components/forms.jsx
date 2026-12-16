@@ -272,8 +272,12 @@ export function RecurringForm({ rec, defaultKind = 'expense' }) {
     run(() => actions.saveRecurring({ ...f, description: f.description.trim() || catOf(f.category).label }), rec ? 'Atualizado' : 'Recorrência criada 🔁')
   }
   const remove = async () => {
-    const ok = await ui.confirm('Excluir recorrência?', 'Os lançamentos já pagos continuam no histórico. Os pendentes deste mês em diante serão removidos.')
-    if (ok) run(() => actions.deleteRecurring(rec), 'Excluída')
+    const choice = await ui.confirm('Excluir recorrência?', 'Escolha o que fazer com os lançamentos que ela já gerou.', [
+      { label: 'Cancelar', value: null },
+      { label: 'Manter os já pagos', value: 'keep' },
+      { label: 'Apagar todos', value: 'all', danger: true }
+    ])
+    if (choice) run(() => actions.deleteRecurring(rec, undefined, { all: choice === 'all' }), 'Excluída')
   }
   return (
     <form onSubmit={submit} className="form">

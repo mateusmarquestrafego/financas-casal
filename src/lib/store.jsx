@@ -179,7 +179,7 @@ export function DataProvider({ session, initial, onLeft, children }) {
         }
         if (scope === 'recurring' && tx.recurring_id) {
           const r = dataRef.current.recurrings.find((x) => x.id === tx.recurring_id)
-          if (r) return actions.deleteRecurring(r, tx.month)
+          if (r) return actions.deleteRecurring(r, tx.month, { alsoId: tx.id })
         }
         if (tx.recurring_id) {
           // marca o mês como pulado para não ser recriado
@@ -259,12 +259,15 @@ export function DataProvider({ session, initial, onLeft, children }) {
         }
       })
     },
-    async deleteRecurring(r, fromMonth = monthKey()) {
+    // all=true apaga também os já pagos; alsoId força a exclusão do lançamento clicado
+    async deleteRecurring(r, fromMonth = monthKey(), { all = false, alsoId = null } = {}) {
       await guard(async () => {
         const ids = dataRef.current.transactions
-          .filter((t) => t.recurring_id === r.id && !t.paid && t.month >= fromMonth).map((t) => t.id)
-        if (ids.length) await backend.remove('transactions', ids)
+          .filter((t) => t.recurring_id === r.id && (t.id === alsoId || all || (!t.paid && t.month >= fromMonth)))
+          .map((t) => t.id)
+        // remove a recorrência ANTES dos lançamentos, para que nenhum aparelho a recrie no meio do caminho
         await backend.remove('recurrings', [r.id])
+        if (ids.length) await backend.remove('transactions', ids)
         local('transactions', (l) => l.filter((t) => !ids.includes(t.id)).map((t) => (t.recurring_id === r.id ? { ...t, recurring_id: null } : t)))
         local('recurrings', (l) => l.filter((x) => x.id !== r.id))
       })
