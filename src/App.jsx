@@ -10,6 +10,7 @@ import Onboarding from './screens/Onboarding'
 import Dashboard from './screens/Dashboard'
 import Transactions from './screens/Transactions'
 import Reports from './screens/Reports'
+import Receivables from './screens/Receivables'
 import { More, Cards, CardDetail, Recurrings, Loans, Settings } from './screens/More'
 
 function Splash() {
@@ -64,7 +65,7 @@ const TABS = [
   { id: 'reports', label: 'Relatórios', icon: ChartPie },
   { id: 'more', label: 'Mais', icon: LayoutGrid }
 ]
-const SUBPAGES = { cards: 'more', card: 'more', recurring: 'more', loans: 'more', settings: 'more' }
+const SUBPAGES = { receivables: 'home', cards: 'more', card: 'more', recurring: 'more', loans: 'more', settings: 'more' }
 
 function Shell() {
   const ui = useUI()
@@ -100,7 +101,8 @@ function Shell() {
     card: <CardDetail params={cur.params} back={back} />,
     recurring: <Recurrings back={back} />,
     loans: <Loans back={back} />,
-    settings: <Settings back={back} />
+    settings: <Settings back={back} />,
+    receivables: <Receivables back={back} />
   }
 
   if (loading) return <Splash />

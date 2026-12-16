@@ -99,7 +99,7 @@ export default function Dashboard({ go }) {
 
       {toReceive.length > 0 && (
         <motion.section variants={stagger.item} className="section">
-          <div className="section-head"><h2>A receber</h2></div>
+          <div className="section-head"><h2>A receber</h2><button className="link" onClick={() => go('receivables')}>quem pagou?</button></div>
           <div className="list">{toReceive.map((t) => <TxRow key={t.id} tx={t} onClick={() => edit(t)} showDate />)}</div>
         </motion.section>
       )}

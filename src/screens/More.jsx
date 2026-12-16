@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
-import { ChevronRight, CreditCard, Repeat, Landmark, Target, Users, Smartphone, LogOut, Plus, Copy, Share2, Pencil, ChevronLeft, Cloud } from 'lucide-react'
+import { ChevronRight, CreditCard, Repeat, Landmark, Target, Users, Smartphone, LogOut, Wallet, Plus, Copy, Share2, Pencil, ChevronLeft, Cloud } from 'lucide-react'
 import { useApp } from '../lib/store'
 import { useUI } from '../components/ui'
 import { backend, switchToCloud, isCloudConfigured } from '../lib/backend'
@@ -26,6 +26,7 @@ export function More({ go }) {
   const ui = useUI()
   const items = [
     { id: 'cards', icon: CreditCard, color: '#8b5cf6', title: 'Cartões de crédito', sub: `${data.cards.length} cartão(ões) · faturas e limites` },
+    { id: 'receivables', icon: Wallet, color: '#22c55e', title: 'Recebimentos e clientes', sub: 'Quem já pagou e quem falta este mês' },
     { id: 'recurring', icon: Repeat, color: '#f59e0b', title: 'Contas fixas e salários', sub: 'Aluguel, luz, internet, salário…' },
     { id: 'loans', icon: Landmark, color: '#ef4444', title: 'Empréstimos e financiamentos', sub: 'Prestação do carro, consignado…' },
     { id: 'budgets', icon: Target, color: '#22c55e', title: 'Orçamentos', sub: 'Limite de gastos por categoria' },
@@ -186,7 +187,7 @@ export function Recurrings({ back }) {
       <div className="hint-box">Lançadas automaticamente todo mês. Total mensal: <b className={kind === 'income' ? 'pos' : 'neg'}>{brl(total)}</b></div>
       {list.length === 0 ? (
         <Empty emoji={kind === 'income' ? '💼' : '🏠'} title={kind === 'income' ? 'Nenhuma receita fixa' : 'Nenhuma conta fixa'}
-          text={kind === 'income' ? 'Cadastre os salários de vocês para acompanhar o que entrou e o que falta entrar.' : 'Cadastre aluguel, luz, água, internet, escola… e nunca mais esqueça um vencimento.'}
+          text={kind === 'income' ? 'Cadastre salários e clientes (PJ) para acompanhar o que entrou e o que falta entrar.' : 'Cadastre aluguel, luz, água, internet, escola… e nunca mais esqueça um vencimento.'}
           action={<button className="btn primary" onClick={() => ui.open(<RecurringForm defaultKind={kind} />, { title: 'Adicionar' })}>Adicionar</button>} />
       ) : (
         <motion.div className="list" variants={stagger.container} initial="hidden" animate="show">
