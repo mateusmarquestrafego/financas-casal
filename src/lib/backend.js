@@ -168,7 +168,12 @@ function makeLocal() {
     async signUp() { return login() },
     async resetPassword() {},
     async updatePassword() {},
-    async signOut() { const s = read(); s.session = null; write(s); emit(null) },
+    async signOut() {
+      const s = read(); s.session = null; write(s)
+      // saindo da demonstração, volta para o login da conta online
+      if (isCloudConfigured) { localStorage.removeItem('financas-casal-mode'); location.reload(); return }
+      emit(null)
+    },
     async getHousehold() { const s = read(); return s.household ? { household: s.household, members: s.members } : null },
     async createHousehold(name, displayName) { return mkHousehold(name, displayName) },
     async joinHousehold(_c, displayName) { return mkHousehold('Nosso Lar', displayName) },
@@ -210,5 +215,14 @@ function makeLocal() {
 const MODE_KEY = 'financas-casal-mode'
 export const backend = isCloudConfigured && localStorage.getItem(MODE_KEY) !== 'demo' ? makeCloud() : makeLocal()
 
-export function switchToDemo() { localStorage.setItem(MODE_KEY, 'demo'); location.reload() }
+export function switchToDemo() {
+  localStorage.setItem(MODE_KEY, 'demo')
+  // já entra logado no modo demonstração
+  const KEY = 'financas-casal-demo'
+  let d = {}
+  try { d = JSON.parse(localStorage.getItem(KEY)) || {} } catch { d = {} }
+  d.session = { user: { id: 'demo-eu', email: 'demo@aparelho' } }
+  localStorage.setItem(KEY, JSON.stringify(d))
+  location.reload()
+}
 export function switchToCloud() { localStorage.removeItem(MODE_KEY); location.reload() }

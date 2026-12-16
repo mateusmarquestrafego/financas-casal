@@ -91,6 +91,20 @@ export function DataProvider({ session, initial, onLeft, children }) {
     }
   }, [month, loading, data.recurrings, cardsById]) // eslint-disable-line
 
+  // conserta lançamentos antigos cujo mês ficou diferente da data (bug corrigido)
+  const repaired = useRef(new Set())
+  useEffect(() => {
+    if (loading) return
+    const bad = data.transactions.filter((t) => !t.card_id && t.date && t.date.slice(0, 7) !== t.month && !repaired.current.has(t.id))
+    if (!bad.length) return
+    bad.forEach((t) => repaired.current.add(t.id))
+    ;(async () => {
+      for (const t of bad) {
+        try { await actions.updateTransaction(t, { ...t }) } catch (e) { console.error(e) }
+      }
+    })()
+  }, [loading, data.transactions]) // eslint-disable-line
+
   // =====================================================================
   // Ações
   // =====================================================================
@@ -146,9 +160,37 @@ export function DataProvider({ session, initial, onLeft, children }) {
         person_id: f.person_id || null, date: f.date, card_id: card ? card.id : null,
         paid: card ? tx.paid : !!f.paid, eventual: f.kind === 'income' && !!f.eventual
       }
-      // só recalcula o mês se não for parcela (parcelas mantêm sua fatura)
-      if (!tx.group_id) patch.month = card ? invoiceMonth(f.date, card) : tx.recurring_id || tx.loan_id ? tx.month : f.date.slice(0, 7)
+      // o mês acompanha a data (no cartão, o mês da fatura). Parcelas de cartão mantêm a fatura original.
+      const keepInvoice = tx.group_id && tx.card_id && card
+      patch.month = keepInvoice ? tx.month : card ? invoiceMonth(f.date, card) : f.date.slice(0, 7)
+      // lançamento de recorrência que mudou de mês
+      const rec = tx.recurring_id && patch.month !== tx.month && dataRef.current.recurrings.find((x) => x.id === tx.recurring_id)
+      let recPatch = null, dropIds = []
+      if (rec) {
+        const from = tx.month, to = patch.month
+        const other = dataRef.current.transactions.filter((t) => t.recurring_id === rec.id && t.month === to && t.id !== tx.id)
+        if (from === rec.start_month && to > from && other.every((t) => !t.paid)) {
+          // era o 1º mês: a recorrência na verdade começa depois
+          recPatch = { start_month: to }
+          dropIds = other.map((t) => t.id)
+        } else {
+          // o mês de origem fica "pulado" para não ser recriado
+          recPatch = { skip_months: [...new Set([...(rec.skip_months || []), from])] }
+          // movido para antes do início: a recorrência passa a começar nesse mês
+          if (to < rec.start_month) recPatch.start_month = to
+          // se o destino já tem o lançamento da recorrência, este vira avulso (ex.: pagamento atrasado)
+          if (other.length) patch.recurring_id = null
+        }
+      }
       await guard(async () => {
+        if (rec) {
+          await backend.update('recurrings', [rec.id], recPatch)
+          local('recurrings', (l) => l.map((x) => (x.id === rec.id ? { ...x, ...recPatch } : x)))
+        }
+        if (dropIds.length) {
+          await backend.remove('transactions', dropIds)
+          local('transactions', (l) => l.filter((t) => !dropIds.includes(t.id)))
+        }
         await backend.update('transactions', [tx.id], patch)
         local('transactions', (l) => l.map((t) => (t.id === tx.id ? { ...t, ...patch } : t)))
         // renomear/categorizar vale para todas as parcelas
@@ -235,25 +277,19 @@ export function DataProvider({ session, initial, onLeft, children }) {
       }
       await guard(async () => {
         if (r.id) {
-          await backend.update('recurrings', [r.id], row)
-          local('recurrings', (l) => l.map((x) => (x.id === r.id ? { ...x, ...row } : x)))
-          // aplica a mudança nos lançamentos ainda não pagos a partir deste mês
+          // lançamentos pendentes que devem ser refeitos com os dados novos:
+          // os deste mês em diante e os que ficaram fora do novo período
           const cur = monthKey()
-          const future = dataRef.current.transactions.filter((t) => t.recurring_id === r.id && !t.paid && t.month >= cur)
-          const ids = future.map((t) => t.id)
-          if (row.active) {
-            const p = { description: row.description, amount: row.amount, category: row.category, person_id: row.person_id, eventual: row.eventual }
-            if (ids.length) {
-              await backend.update('transactions', ids, p)
-              local('transactions', (l) => l.map((t) => (ids.includes(t.id) ? { ...t, ...p } : t)))
-            }
-          } else {
-            const fut = future.filter((t) => t.month > cur).map((t) => t.id)
-            if (fut.length) {
-              await backend.remove('transactions', fut)
-              local('transactions', (l) => l.filter((t) => !fut.includes(t.id)))
-            }
-          }
+          const outOfRange = (m) => m < row.start_month || (row.end_month && m > row.end_month)
+          const stale = dataRef.current.transactions
+            .filter((t) => t.recurring_id === r.id && !t.paid && (t.month >= cur || outOfRange(t.month)))
+            .map((t) => t.id)
+          await backend.update('recurrings', [r.id], row)
+          if (stale.length) await backend.remove('transactions', stale)
+          // libera a geração automática para recriar os meses com os dados atualizados
+          for (const k of [...generating.current]) if (k.startsWith(r.id)) generating.current.delete(k)
+          local('transactions', (l) => l.filter((t) => !stale.includes(t.id)))
+          local('recurrings', (l) => l.map((x) => (x.id === r.id ? { ...x, ...row } : x)))
         } else {
           const full = { ...row, id: uid(), household_id: hid, skip_months: [] }
           await backend.insert('recurrings', [full])

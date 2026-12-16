@@ -1,5 +1,5 @@
 import { createContext, useContext, useMemo, useRef, useState } from 'react'
-import { AnimatePresence, motion, useDragControls } from 'framer-motion'
+import { AnimatePresence, motion, useDragControls, useIsPresent } from 'framer-motion'
 import { Check, TriangleAlert, X } from 'lucide-react'
 
 const UICtx = createContext(null)
@@ -7,14 +7,18 @@ export const useUI = () => useContext(UICtx)
 
 function Sheet({ sheet, onClose }) {
   const controls = useDragControls()
+  // enquanto fecha, não aceita toques (evita salvar duas vezes)
+  const present = useIsPresent()
+  const pe = present ? undefined : 'none'
   return (
     <>
-      <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, pointerEvents: 'none' }} onClick={onClose} />
+      <motion.div className="overlay" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={{ pointerEvents: pe }} onClick={onClose} />
       <motion.div
         className="sheet"
         initial={{ y: '100%' }}
         animate={{ y: 0 }}
-        exit={{ y: '100%', pointerEvents: 'none' }}
+        exit={{ y: '100%' }}
+        style={{ pointerEvents: pe }}
         transition={{ type: 'spring', damping: 30, stiffness: 320 }}
         drag="y"
         dragControls={controls}
