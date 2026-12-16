@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { AnimatePresence, motion } from 'framer-motion'
+import { motion } from 'framer-motion'
 import { House, List, Plus, ChartPie, LayoutGrid } from 'lucide-react'
 import { backend } from './lib/backend'
 import { DataProvider, useApp } from './lib/store'
@@ -107,17 +107,15 @@ function Shell() {
 
   return (
     <div className="app">
-      <AnimatePresence mode="wait">
-        <motion.main
-          key={cur.page + JSON.stringify(cur.params)}
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          exit={{ opacity: 0, y: -8 }}
-          transition={{ duration: 0.2 }}
-        >
-          {pages[cur.page]}
-        </motion.main>
-      </AnimatePresence>
+      {/* só anima a entrada: com mode="wait", trocar de aba rápido deixava a tela vazia */}
+      <motion.main
+        key={cur.page + JSON.stringify(cur.params)}
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.18 }}
+      >
+        {pages[cur.page]}
+      </motion.main>
 
       <nav className="bottom-nav">
         {TABS.map((t) =>
