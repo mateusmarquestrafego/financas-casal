@@ -75,7 +75,7 @@ export default function Dashboard({ go }) {
       </motion.section>
 
       <motion.div variants={stagger.item} className="stat-grid">
-        <div className="stat"><small>A receber</small><Money value={s.toReceive} className="pos" /></div>
+        <div className="stat"><small>A receber</small><Money value={s.toReceive} className="pos" />{s.maybe > 0 && <small className="muted">+ {brl(s.maybe)} eventual</small>}</div>
         <div className="stat"><small>A pagar</small><Money value={s.toPay} className="neg" /></div>
         {overdueCount > 0 && (
           <motion.div className="stat alert" initial={{ scale: 0.9 }} animate={{ scale: [1, 1.03, 1] }} transition={{ repeat: 2, duration: 0.6 }}>

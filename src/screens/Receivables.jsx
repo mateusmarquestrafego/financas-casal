@@ -17,10 +17,14 @@ export default function Receivables({ back }) {
     () => data.transactions.filter((t) => t.kind === 'income' && t.month === month).sort((a, b) => a.date.localeCompare(b.date)),
     [data.transactions, month]
   )
-  const pending = incomes.filter((t) => !t.paid)
+  // eventuais pendentes ficam à parte e não entram nas somas
+  const maybe = incomes.filter((t) => !t.paid && t.eventual)
+  const pending = incomes.filter((t) => !t.paid && !t.eventual)
   const received = incomes.filter((t) => t.paid)
-  const total = incomes.reduce((s, t) => s + Number(t.amount), 0)
+  const expected = [...pending, ...received]
+  const total = expected.reduce((s, t) => s + Number(t.amount), 0)
   const got = received.reduce((s, t) => s + Number(t.amount), 0)
+  const maybeTotal = maybe.reduce((s, t) => s + Number(t.amount), 0)
   const late = pending.filter((t) => t.date < todayISO())
 
   const edit = (tx) => ui.open(<TxForm tx={tx} />, { title: 'Editar recebimento' })
@@ -51,9 +55,10 @@ export default function Receivables({ back }) {
           </div>
           <ProgressBar value={got} max={total} color="#22c55e" />
           <small className="muted">
-            {incomes.length === 0 ? 'Nada previsto para este mês'
-              : `${received.length} de ${incomes.length} pago${incomes.length > 1 ? 's' : ''}${late.length ? ` · ${late.length} atrasado${late.length > 1 ? 's' : ''}` : ''}`}
+            {expected.length === 0 ? 'Nada garantido previsto para este mês'
+              : `${received.length} de ${expected.length} pago${expected.length > 1 ? 's' : ''}${late.length ? ` · ${late.length} atrasado${late.length > 1 ? 's' : ''}` : ''}`}
           </small>
+          {maybe.length > 0 && <small className="muted">+ {brl(maybeTotal)} em eventuais (não somados)</small>}
         </motion.div>
 
         {incomes.length === 0 ? (
@@ -65,7 +70,7 @@ export default function Receivables({ back }) {
             <motion.section variants={stagger.item} className="section">
               <div className="section-head"><h2>Falta receber</h2><span className="muted small">{pending.length}</span></div>
               {pending.length === 0 ? (
-                <div className="hint-box ok">Todo mundo pagou este mês 🎉</div>
+                <div className="hint-box ok">{expected.length ? 'Todo mundo pagou este mês 🎉' : 'Nenhum recebimento garantido neste mês.'}</div>
               ) : (
                 <div className="list">
                   {pending.map((t) => (
@@ -78,6 +83,20 @@ export default function Receivables({ back }) {
               )}
               <p className="muted small recv-tip">Toque no ✓ quando o dinheiro cair. Se o valor veio diferente, toque no lançamento para ajustar antes.</p>
             </motion.section>
+
+            {maybe.length > 0 && (
+              <motion.section variants={stagger.item} className="section">
+                <div className="section-head"><h2>Eventuais</h2><span className="muted small">não somam até chegar</span></div>
+                <div className="list">
+                  {maybe.map((t) => (
+                    <div key={t.id} className="recv-item">
+                      <TxRow tx={t} onClick={() => edit(t)} showDate />
+                      <button className="recv-cobrar" onClick={() => cobrar(t)}><MessageCircle size={14} /> Cobrar no WhatsApp</button>
+                    </div>
+                  ))}
+                </div>
+              </motion.section>
+            )}
 
             {received.length > 0 && (
               <motion.section variants={stagger.item} className="section">

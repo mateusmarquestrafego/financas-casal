@@ -109,6 +109,11 @@ create table if not exists budgets (
   unique (household_id, category)
 );
 
+-- ---------- Atualizações (colunas novas) ----------
+-- Receita eventual: aparece para dar check, mas só soma depois de recebida
+alter table recurrings add column if not exists eventual boolean not null default false;
+alter table transactions add column if not exists eventual boolean not null default false;
+
 -- ---------- Segurança: cada casal só enxerga os próprios dados ----------
 alter table households   enable row level security;
 alter table members      enable row level security;

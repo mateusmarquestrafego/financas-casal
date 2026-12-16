@@ -191,6 +191,12 @@ export function TxForm({ tx, defaultKind = 'expense' }) {
           <input type="checkbox" className="switch" checked={!!f.paid} onChange={(e) => set('paid')(e.target.checked)} />
         </label>
       )}
+      {f.kind === 'income' && (
+        <label className="switch-row">
+          <span>Eventual <small className="muted">(pode não vir; só soma depois de recebido)</small></span>
+          <input type="checkbox" className="switch" checked={!!f.eventual} onChange={(e) => set('eventual')(e.target.checked)} />
+        </label>
+      )}
       {!editing && n === 1 && (
         <label className="switch-row">
           <span>Repetir todo mês <small className="muted">(conta fixa / salário)</small></span>
@@ -307,6 +313,12 @@ export function RecurringForm({ rec, defaultKind = 'expense' }) {
       <Field label="Termina em (opcional)" hint="Deixe vazio se não tiver data para acabar.">
         <input className="input" type="month" value={f.end_month || ''} onChange={(e) => set('end_month')(e.target.value)} />
       </Field>
+      {f.kind === 'income' && (
+        <label className="switch-row">
+          <span>Eventual <small className="muted">(pode não vir; só soma depois de recebido)</small></span>
+          <input type="checkbox" className="switch" checked={!!f.eventual} onChange={(e) => set('eventual')(e.target.checked)} />
+        </label>
+      )}
       {rec && (
         <label className="switch-row"><span>Ativa</span><input type="checkbox" className="switch" checked={f.active} onChange={(e) => set('active')(e.target.checked)} /></label>
       )}

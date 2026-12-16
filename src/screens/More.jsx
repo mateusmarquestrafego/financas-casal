@@ -179,12 +179,12 @@ export function Recurrings({ back }) {
   const ui = useUI()
   const [kind, setKind] = useState('expense')
   const list = data.recurrings.filter((r) => r.kind === kind).sort((a, b) => a.day - b.day)
-  const total = list.filter((r) => r.active).reduce((s, r) => s + Number(r.amount), 0)
+  const total = list.filter((r) => r.active && !r.eventual).reduce((s, r) => s + Number(r.amount), 0)
   return (
     <div>
       <PageHeader title="Contas fixas" back={back} action={<button className="icon-btn" onClick={() => ui.open(<RecurringForm defaultKind={kind} />, { title: kind === 'income' ? 'Nova receita fixa' : 'Nova conta fixa' })} aria-label="Adicionar"><Plus size={22} /></button>} />
       <Segmented layoutId="recseg" value={kind} onChange={setKind} options={[{ value: 'expense', label: '🧾 Contas' }, { value: 'income', label: '💼 Receitas' }]} />
-      <div className="hint-box">Lançadas automaticamente todo mês. Total mensal: <b className={kind === 'income' ? 'pos' : 'neg'}>{brl(total)}</b></div>
+      <div className="hint-box">Lançadas automaticamente todo mês. Total mensal{kind === 'income' ? ' (sem as eventuais)' : ''}: <b className={kind === 'income' ? 'pos' : 'neg'}>{brl(total)}</b></div>
       {list.length === 0 ? (
         <Empty emoji={kind === 'income' ? '💼' : '🏠'} title={kind === 'income' ? 'Nenhuma receita fixa' : 'Nenhuma conta fixa'}
           text={kind === 'income' ? 'Cadastre salários e clientes (PJ) para acompanhar o que entrou e o que falta entrar.' : 'Cadastre aluguel, luz, água, internet, escola… e nunca mais esqueça um vencimento.'}
@@ -196,7 +196,7 @@ export function Recurrings({ back }) {
               <CatIcon id={r.category} />
               <div className="tx-main">
                 <div className="tx-desc">{r.description}</div>
-                <div className="tx-sub">dia {r.day} · {firstName(personName(r.person_id))} · {catShort(r.category)}{r.card_id && cardsById[r.card_id] ? ` · 💳 ${cardsById[r.card_id].name}` : ''}{!r.active && <span className="tag">pausada</span>}{r.end_month && <span className="tag">até {r.end_month.split('-').reverse().join('/')}</span>}</div>
+                <div className="tx-sub">dia {r.day} · {firstName(personName(r.person_id))} · {catShort(r.category)}{r.card_id && cardsById[r.card_id] ? ` · 💳 ${cardsById[r.card_id].name}` : ''}{r.eventual && <span className="tag ev">eventual</span>}{!r.active && <span className="tag">pausada</span>}{r.end_month && <span className="tag">até {r.end_month.split('-').reverse().join('/')}</span>}</div>
               </div>
               <span className={`tx-amount ${kind === 'income' ? 'pos' : ''}`}>{brl(r.amount)}</span>
             </motion.div>

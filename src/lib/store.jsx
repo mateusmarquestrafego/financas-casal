@@ -81,7 +81,7 @@ export function DataProvider({ session, initial, onLeft, children }) {
           id: uid(), household_id: hid, kind: r.kind, description: r.description, amount: r.amount,
           category: r.category, date, month: tm, paid: false, person_id: r.person_id || null,
           created_by: userId, card_id: r.card_id || null, group_id: null, installment: null,
-          installments: null, recurring_id: r.id, loan_id: null
+          installments: null, recurring_id: r.id, loan_id: null, eventual: !!r.eventual
         })
       }
     }
@@ -105,14 +105,15 @@ export function DataProvider({ session, initial, onLeft, children }) {
       const base = {
         household_id: hid, kind: f.kind, description: f.description.trim(), category: f.category,
         person_id: f.person_id || null, created_by: userId, card_id: card ? card.id : null,
-        loan_id: null
+        loan_id: null, eventual: f.kind === 'income' && !!f.eventual
       }
+      const isEv = base.eventual
       await guard(async () => {
         if (f.repeat && n === 1) {
           const rec = {
             id: uid(), household_id: hid, kind: f.kind, description: base.description, amount: Number(f.amount),
             category: f.category, day, person_id: base.person_id, card_id: base.card_id,
-            start_month: f.date.slice(0, 7), end_month: null, active: true, skip_months: []
+            start_month: f.date.slice(0, 7), end_month: null, active: true, skip_months: [], eventual: isEv
           }
           const tx = { ...base, id: uid(), amount: Number(f.amount), date: f.date, month: firstMonth, paid: card ? false : !!f.paid, group_id: null, installment: null, installments: null, recurring_id: rec.id }
           generating.current.add(rec.id + firstMonth)
@@ -143,7 +144,7 @@ export function DataProvider({ session, initial, onLeft, children }) {
       const patch = {
         description: f.description.trim(), amount: Number(f.amount), category: f.category,
         person_id: f.person_id || null, date: f.date, card_id: card ? card.id : null,
-        paid: card ? tx.paid : !!f.paid
+        paid: card ? tx.paid : !!f.paid, eventual: f.kind === 'income' && !!f.eventual
       }
       // só recalcula o mês se não for parcela (parcelas mantêm sua fatura)
       if (!tx.group_id) patch.month = card ? invoiceMonth(f.date, card) : tx.recurring_id || tx.loan_id ? tx.month : f.date.slice(0, 7)
@@ -229,7 +230,8 @@ export function DataProvider({ session, initial, onLeft, children }) {
       const row = {
         kind: r.kind, description: r.description.trim(), amount: Number(r.amount), category: r.category,
         day: Number(r.day), person_id: r.person_id || null, card_id: r.card_id || null,
-        start_month: r.start_month, end_month: r.end_month || null, active: r.active !== false
+        start_month: r.start_month, end_month: r.end_month || null, active: r.active !== false,
+        eventual: r.kind === 'income' && !!r.eventual
       }
       await guard(async () => {
         if (r.id) {
@@ -240,7 +242,7 @@ export function DataProvider({ session, initial, onLeft, children }) {
           const future = dataRef.current.transactions.filter((t) => t.recurring_id === r.id && !t.paid && t.month >= cur)
           const ids = future.map((t) => t.id)
           if (row.active) {
-            const p = { description: row.description, amount: row.amount, category: row.category, person_id: row.person_id }
+            const p = { description: row.description, amount: row.amount, category: row.category, person_id: row.person_id, eventual: row.eventual }
             if (ids.length) {
               await backend.update('transactions', ids, p)
               local('transactions', (l) => l.map((t) => (ids.includes(t.id) ? { ...t, ...p } : t)))

@@ -87,11 +87,12 @@ export function TxRow({ tx, onClick, showDate = false }) {
           {tx.installments && <span className="tag">{tx.installment}/{tx.installments}</span>}
           {tx.recurring_id && <span className="tag"><Repeat size={11} /></span>}
           {tx.loan_id && <span className="tag"><Landmark size={11} /></span>}
-          {overdue && <span className="tag late">{income ? 'não recebido' : 'atrasado'}</span>}
+          {income && tx.eventual && <span className="tag ev">eventual</span>}
+          {overdue && <span className={`tag ${income && tx.eventual ? '' : 'late'}`}>{income ? 'não recebido' : 'atrasado'}</span>}
         </div>
       </div>
       <div className="tx-right">
-        <span className={`tx-amount ${income ? 'pos' : ''}`}>{income ? '+ ' : ''}{brl(tx.amount)}</span>
+        <span className={`tx-amount ${income ? 'pos' : ''} ${income && tx.eventual && !tx.paid ? 'faded' : ''}`}>{income ? '+ ' : ''}{brl(tx.amount)}</span>
         {!card && <PaidCheck paid={tx.paid} overdue={overdue} income={income} onClick={() => actions.setPaid([tx], !tx.paid)} />}
         {card && <span className={`mini-status ${tx.paid ? 'ok' : ''}`}>{tx.paid ? 'fatura paga' : 'na fatura'}</span>}
       </div>

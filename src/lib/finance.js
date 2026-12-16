@@ -25,10 +25,14 @@ export function dueDate(tx, cardsById) {
 
 export const isOverdue = (tx, cardsById) => !tx.paid && dueDate(tx, cardsById) < todayISO()
 
+/** Receita eventual ainda não recebida: aparece para dar check, mas não entra nas somas. */
+export const isUncertain = (t) => t.kind === 'income' && !!t.eventual && !t.paid
+
 export function summarize(txs) {
-  let income = 0, received = 0, expense = 0, paid = 0
+  let income = 0, received = 0, expense = 0, paid = 0, maybe = 0
   for (const t of txs) {
     const a = Number(t.amount) || 0
+    if (isUncertain(t)) { maybe += a; continue }
     if (t.kind === 'income') {
       income += a
       if (t.paid) received += a
@@ -37,12 +41,12 @@ export function summarize(txs) {
       if (t.paid) paid += a
     }
   }
-  return { income, received, toReceive: income - received, expense, paid, toPay: expense - paid, balance: income - expense }
+  return { income, received, toReceive: income - received, expense, paid, toPay: expense - paid, balance: income - expense, maybe }
 }
 
 export function byCategory(txs, kind = 'expense') {
   const map = {}
-  for (const t of txs) if (t.kind === kind) map[t.category] = (map[t.category] || 0) + Number(t.amount)
+  for (const t of txs) if (t.kind === kind && !isUncertain(t)) map[t.category] = (map[t.category] || 0) + Number(t.amount)
   return Object.entries(map)
     .map(([category, total]) => ({ category, total }))
     .sort((a, b) => b.total - a.total)
@@ -50,7 +54,7 @@ export function byCategory(txs, kind = 'expense') {
 
 export function byPerson(txs, kind = 'expense') {
   const map = {}
-  for (const t of txs) if (t.kind === kind) {
+  for (const t of txs) if (t.kind === kind && !isUncertain(t)) {
     const k = t.person_id || 'casal'
     map[k] = (map[k] || 0) + Number(t.amount)
   }
@@ -96,7 +100,7 @@ export function projectMonth(data, month, cardsById) {
   const txs = data.transactions.filter((t) => t.month === month)
   const s = summarize(txs)
   for (const v of virtualRecurrings(data, month, cardsById)) {
-    if (v.kind === 'income') s.income += Number(v.amount)
+    if (v.kind === 'income') { if (!v.eventual) s.income += Number(v.amount) }
     else s.expense += Number(v.amount)
   }
   s.balance = s.income - s.expense
