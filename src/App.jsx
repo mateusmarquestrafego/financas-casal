@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import { House, List, Plus, ChartPie, LayoutGrid } from 'lucide-react'
+import { House, List, Plus, ChartPie, LayoutGrid, PiggyBank } from 'lucide-react'
 import { backend } from './lib/backend'
 import { DataProvider, useApp } from './lib/store'
 import { UIProvider, UIHost, useUI } from './components/ui'
@@ -11,6 +11,7 @@ import Dashboard from './screens/Dashboard'
 import Transactions from './screens/Transactions'
 import Reports from './screens/Reports'
 import Receivables from './screens/Receivables'
+import Goals, { GoalDetail } from './screens/Goals'
 import { More, Cards, CardDetail, Recurrings, Loans, Settings } from './screens/More'
 
 function Splash() {
@@ -60,12 +61,13 @@ function HouseholdGate({ session }) {
 
 const TABS = [
   { id: 'home', label: 'Início', icon: House },
-  { id: 'tx', label: 'Lançamentos', icon: List },
+  { id: 'tx', label: 'Extrato', icon: List },
   { id: 'add' },
+  { id: 'goals', label: 'Metas', icon: PiggyBank },
   { id: 'reports', label: 'Relatórios', icon: ChartPie },
   { id: 'more', label: 'Mais', icon: LayoutGrid }
 ]
-const SUBPAGES = { receivables: 'home', cards: 'more', card: 'more', recurring: 'more', loans: 'more', settings: 'more' }
+const SUBPAGES = { goal: 'goals', receivables: 'home', cards: 'more', card: 'more', recurring: 'more', loans: 'more', settings: 'more' }
 
 function Shell() {
   const ui = useUI()
@@ -74,7 +76,7 @@ function Shell() {
   const cur = stack[stack.length - 1]
 
   const go = (page, params = {}) => {
-    if (['home', 'tx', 'reports', 'more'].includes(page)) setStack([{ page, params }])
+    if (['home', 'tx', 'goals', 'reports', 'more'].includes(page)) setStack([{ page, params }])
     else {
       setStack((s) => [...s, { page, params }])
       history.pushState({ app: true }, '')
@@ -102,7 +104,9 @@ function Shell() {
     recurring: <Recurrings back={back} />,
     loans: <Loans back={back} />,
     settings: <Settings back={back} />,
-    receivables: <Receivables back={back} />
+    receivables: <Receivables back={back} />,
+    goals: <Goals go={go} />,
+    goal: <GoalDetail params={cur.params} back={back} />
   }
 
   if (loading) return <Splash />
@@ -119,7 +123,7 @@ function Shell() {
         {pages[cur.page]}
       </motion.main>
 
-      <nav className="bottom-nav">
+      <nav className="bottom-nav six">
         {TABS.map((t) =>
           t.id === 'add' ? (
             <motion.button key="add" className="fab" whileTap={{ scale: 0.88, rotate: 90 }} whileHover={{ scale: 1.05 }}

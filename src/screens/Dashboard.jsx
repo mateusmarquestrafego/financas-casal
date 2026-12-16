@@ -5,7 +5,7 @@ import { useApp } from '../lib/store'
 import { useUI } from '../components/ui'
 import { Money, MonthPicker, TxRow, Avatar, Donut, PaidCheck, ProgressBar, Empty, stagger, CatIcon } from '../components/common'
 import { TxForm } from '../components/forms'
-import { summarize, byCategory, byPerson, invoicesFor, dueDate } from '../lib/finance'
+import { summarize, byCategory, byPerson, invoicesFor, dueDate, savingsOf, goalBalance } from '../lib/finance'
 import { brl, fmtDate, firstName, daysUntil, todayISO } from '../lib/format'
 import { catOf, catShort } from '../lib/categories'
 
@@ -15,6 +15,10 @@ export default function Dashboard({ go }) {
 
   const txs = useMemo(() => data.transactions.filter((t) => t.month === month), [data.transactions, month])
   const s = useMemo(() => summarize(txs), [txs])
+  // dinheiro separado para as metas neste mês (confirmado e previsto)
+  const sav = useMemo(() => savingsOf(data, month, true), [data, month])
+  const free = s.balance - sav.planned
+  const totalSaved = useMemo(() => data.goals.reduce((a, g) => a + goalBalance(data.goal_moves, g.id), 0), [data.goals, data.goal_moves])
   const invoices = useMemo(() => invoicesFor(data.transactions, data.cards, month).filter((i) => i.total > 0), [data.transactions, data.cards, month])
   const cats = useMemo(() => byCategory(txs).slice(0, 5), [txs])
   const persons = useMemo(() => byPerson(txs), [txs])
@@ -48,8 +52,9 @@ export default function Dashboard({ go }) {
 
       <motion.section variants={stagger.item} className="hero">
         <div className="hero-glow" />
-        <p className="hero-label">Saldo previsto do mês</p>
-        <Money value={s.balance} className={`hero-value ${s.balance < 0 ? 'neg' : ''}`} />
+        <p className="hero-label">Saldo livre previsto do mês</p>
+        <Money value={free} className={`hero-value ${free < 0 ? 'neg' : ''}`} />
+        {sav.planned !== 0 && <p className="hero-note">🐷 {brl(sav.planned)} separado para as metas{sav.done !== sav.planned ? ` · ${brl(sav.done)} já guardado` : ''}</p>}
         <div className="hero-grid">
           <div>
             <span className="hero-ico in"><ArrowDownLeft size={16} /></span>
@@ -77,6 +82,9 @@ export default function Dashboard({ go }) {
       <motion.div variants={stagger.item} className="stat-grid">
         <div className="stat"><small>A receber</small><Money value={s.toReceive} className="pos" />{s.maybe > 0 && <small className="muted">+ {brl(s.maybe)} eventual</small>}</div>
         <div className="stat"><small>A pagar</small><Money value={s.toPay} className="neg" /></div>
+        {data.goals.length > 0 && (
+          <button className="stat stat-btn" onClick={() => go('goals')}><small>🐷 Guardado nas metas</small><Money value={totalSaved} className="pos" /><small className="muted">ver metas ›</small></button>
+        )}
         {overdueCount > 0 && (
           <motion.div className="stat alert" initial={{ scale: 0.9 }} animate={{ scale: [1, 1.03, 1] }} transition={{ repeat: 2, duration: 0.6 }}>
             <TriangleAlert size={18} /> <span><b>{overdueCount}</b> conta{overdueCount > 1 ? 's' : ''} atrasada{overdueCount > 1 ? 's' : ''}</span>

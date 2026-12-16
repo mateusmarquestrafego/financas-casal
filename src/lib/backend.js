@@ -4,7 +4,7 @@ const URL_ = import.meta.env.VITE_SUPABASE_URL
 const KEY_ = import.meta.env.VITE_SUPABASE_ANON_KEY
 export const isCloudConfigured = !!(URL_ && KEY_)
 
-export const TABLES = ['cards', 'transactions', 'recurrings', 'loans', 'budgets']
+export const TABLES = ['cards', 'transactions', 'recurrings', 'loans', 'budgets', 'goals', 'goal_moves']
 
 export const uid = () =>
   (crypto.randomUUID ? crypto.randomUUID() : 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
@@ -140,7 +140,7 @@ function makeCloud() {
 // =====================================================================
 function makeLocal() {
   const KEY = 'financas-casal-demo'
-  const blank = () => ({ session: null, household: null, members: [], cards: [], transactions: [], recurrings: [], loans: [], budgets: [] })
+  const blank = () => ({ session: null, household: null, members: [], cards: [], transactions: [], recurrings: [], loans: [], budgets: [], goals: [], goal_moves: [] })
   const read = () => { try { return { ...blank(), ...JSON.parse(localStorage.getItem(KEY)) } } catch { return blank() } }
   const write = (s) => localStorage.setItem(KEY, JSON.stringify(s))
   const listeners = new Set()
@@ -205,6 +205,7 @@ function makeLocal() {
       // imita os "on delete cascade" do banco
       if (table === 'cards') s.transactions = s.transactions.filter((t) => !set.has(t.card_id))
       if (table === 'loans') s.transactions = s.transactions.filter((t) => !set.has(t.loan_id))
+      if (table === 'goals') s.goal_moves = s.goal_moves.filter((m) => !set.has(m.goal_id))
       if (table === 'recurrings') s.transactions = s.transactions.map((t) => (set.has(t.recurring_id) ? { ...t, recurring_id: null } : t))
       write(s)
     },

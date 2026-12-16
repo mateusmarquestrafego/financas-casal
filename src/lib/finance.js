@@ -95,7 +95,34 @@ export function virtualRecurrings(data, month, cardsById) {
   return out
 }
 
-/** Projeção: lançamentos existentes + recorrências futuras ainda não geradas. */
+// ---------- metas / cofrinhos ----------
+/** Saldo de uma meta: soma dos depósitos confirmados menos retiradas. */
+export const goalBalance = (moves, goalId) =>
+  moves.filter((m) => m.goal_id === goalId && m.done).reduce((a, m) => a + Number(m.amount), 0)
+
+/** Depósitos programados que ainda não viraram lançamento em um mês (para projeções). */
+export function virtualGoalMoves(data, month) {
+  const out = []
+  for (const g of data.goals || []) {
+    if (!g.active || !(Number(g.monthly_amount) > 0)) continue
+    if (month < g.start_month || (g.skip_months || []).includes(month)) continue
+    if ((data.goal_moves || []).some((m) => m.goal_id === g.id && m.auto_month === month)) continue
+    out.push({ goal_id: g.id, amount: Number(g.monthly_amount), month })
+  }
+  return out
+}
+
+/** Quanto foi para as metas no mês: confirmado (done) e previsto (inclui pendentes e programados). */
+export function savingsOf(data, month, withVirtual = false) {
+  // o valor inicial (já guardado antes de criar a meta) não conta como guardado em nenhum mês
+  const moves = (data.goal_moves || []).filter((m) => m.month === month && m.auto_month !== 'inicial')
+  const done = moves.filter((m) => m.done).reduce((a, m) => a + Number(m.amount), 0)
+  let planned = moves.reduce((a, m) => a + Number(m.amount), 0)
+  if (withVirtual) planned += virtualGoalMoves(data, month).reduce((a, m) => a + m.amount, 0)
+  return { done, planned }
+}
+
+/** Projeção: lançamentos existentes + recorrências e depósitos programados ainda não gerados. */
 export function projectMonth(data, month, cardsById) {
   const txs = data.transactions.filter((t) => t.month === month)
   const s = summarize(txs)
@@ -103,7 +130,8 @@ export function projectMonth(data, month, cardsById) {
     if (v.kind === 'income') { if (!v.eventual) s.income += Number(v.amount) }
     else s.expense += Number(v.amount)
   }
-  s.balance = s.income - s.expense
+  s.saving = savingsOf(data, month, true).planned
+  s.balance = s.income - s.expense - s.saving
   return s
 }
 

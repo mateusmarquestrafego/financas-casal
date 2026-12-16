@@ -1,12 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { backend, uid } from './backend'
-import { addMonths, dateForMonth, monthKey } from './format'
-import { invoiceMonth, splitInstallments } from './finance'
+import { addMonths, dateForMonth, monthKey, todayISO } from './format'
+import { invoiceMonth, splitInstallments, goalBalance } from './finance'
 
 const Ctx = createContext(null)
 export const useApp = () => useContext(Ctx)
 
-const EMPTY = { cards: [], transactions: [], recurrings: [], loans: [], budgets: [] }
+const EMPTY = { cards: [], transactions: [], recurrings: [], loans: [], budgets: [], goals: [], goal_moves: [] }
 
 export function DataProvider({ session, initial, onLeft, children }) {
   const userId = session.user.id
@@ -90,6 +90,32 @@ export function DataProvider({ session, initial, onLeft, children }) {
       backend.upsert('transactions', rows, 'recurring_id,month', true).then(reload).catch(reload)
     }
   }, [month, loading, data.recurrings, cardsById]) // eslint-disable-line
+
+  // ---------- metas: gera o depósito programado do mês (pendente, para confirmar com ✓) ----------
+  const goalGen = useRef(new Set())
+  useEffect(() => {
+    if (loading) return
+    const rows = []
+    for (const g of data.goals) {
+      if (!g.active || !(Number(g.monthly_amount) > 0)) continue
+      if (month < g.start_month || (g.skip_months || []).includes(month)) continue
+      if (data.goal_moves.some((m) => m.goal_id === g.id && m.auto_month === month)) continue
+      // meta já atingida não gera mais depósitos
+      if (Number(g.target_amount) > 0 && goalBalance(data.goal_moves, g.id) >= Number(g.target_amount)) continue
+      const key = g.id + month
+      if (goalGen.current.has(key)) continue
+      goalGen.current.add(key)
+      rows.push({
+        id: uid(), household_id: hid, goal_id: g.id, amount: Number(g.monthly_amount),
+        date: dateForMonth(month, g.monthly_day || 5), month, done: false, auto_month: month,
+        person_id: g.person_id || null, note: null, created_by: userId
+      })
+    }
+    if (rows.length) {
+      local('goal_moves', (l) => [...l, ...rows])
+      backend.upsert('goal_moves', rows, 'goal_id,auto_month', true).then(reload).catch(reload)
+    }
+  }, [month, loading, data.goals]) // eslint-disable-line
 
   // conserta lançamentos antigos cujo mês ficou diferente da data (bug corrigido)
   const repaired = useRef(new Set())
@@ -368,6 +394,90 @@ export function DataProvider({ session, initial, onLeft, children }) {
         await backend.remove('loans', [loan.id])
         local('loans', (l) => l.filter((x) => x.id !== loan.id))
         local('transactions', (l) => l.filter((t) => t.loan_id !== loan.id))
+      })
+    },
+
+    // ---------- metas / cofrinhos ----------
+    async saveGoal(f) {
+      const row = {
+        name: f.name.trim(), purpose: (f.purpose || '').trim() || null, emoji: f.emoji || '🎯', color: f.color || '#8b5cf6',
+        target_amount: Number(f.target_amount) > 0 ? Number(f.target_amount) : null, target_month: f.target_month || null,
+        person_id: f.person_id || null, monthly_amount: Number(f.monthly_amount) > 0 ? Number(f.monthly_amount) : null,
+        monthly_day: Number(f.monthly_day) || 5, active: f.active !== false
+      }
+      await guard(async () => {
+        if (f.id) {
+          await backend.update('goals', [f.id], row)
+          // depósitos programados ainda não confirmados deste mês em diante: refeitos com os dados novos
+          const cur = monthKey()
+          const stale = dataRef.current.goal_moves.filter((m) => m.goal_id === f.id && m.auto_month && !m.done && m.month >= cur).map((m) => m.id)
+          if (stale.length) await backend.remove('goal_moves', stale)
+          for (const k of [...goalGen.current]) if (k.startsWith(f.id)) goalGen.current.delete(k)
+          local('goal_moves', (l) => l.filter((m) => !stale.includes(m.id)))
+          local('goals', (l) => l.map((x) => (x.id === f.id ? { ...x, ...row } : x)))
+        } else {
+          const goal = { ...row, id: uid(), household_id: hid, start_month: monthKey(), skip_months: [], created_by: userId }
+          await backend.insert('goals', [goal])
+          local('goals', (l) => [...l, goal])
+          // valor que já está guardado ao criar a meta
+          if (Number(f.initial) > 0) {
+            const mv = { id: uid(), household_id: hid, goal_id: goal.id, amount: Number(f.initial), date: todayISO(), month: monthKey(),
+              done: true, auto_month: 'inicial', person_id: goal.person_id, note: 'Valor que já estava guardado', created_by: userId }
+            await backend.insert('goal_moves', [mv])
+            local('goal_moves', (l) => [...l, mv])
+          }
+        }
+      })
+    },
+    async deleteGoal(g) {
+      await guard(async () => {
+        await backend.remove('goals', [g.id])
+        local('goal_moves', (l) => l.filter((m) => m.goal_id !== g.id))
+        local('goals', (l) => l.filter((x) => x.id !== g.id))
+      })
+    },
+    // f: { goal_id, type: 'in' | 'out', amount, date, person_id, note, done }
+    async saveMove(f, move = null) {
+      const amount = Math.abs(Number(f.amount)) * (f.type === 'out' ? -1 : 1)
+      const row = { amount, date: f.date, month: f.date.slice(0, 7), person_id: f.person_id || null, note: (f.note || '').trim() || null, done: f.done !== false }
+      await guard(async () => {
+        if (move) {
+          // depósito programado que mudou de mês deixa de ser "o do mês" e o mês original fica pulado
+          if (move.auto_month && move.auto_month !== 'inicial' && row.month !== move.month) {
+            const g = dataRef.current.goals.find((x) => x.id === move.goal_id)
+            if (g) {
+              const skip = [...new Set([...(g.skip_months || []), move.month])]
+              await backend.update('goals', [g.id], { skip_months: skip })
+              local('goals', (l) => l.map((x) => (x.id === g.id ? { ...x, skip_months: skip } : x)))
+            }
+            row.auto_month = null
+          }
+          await backend.update('goal_moves', [move.id], row)
+          local('goal_moves', (l) => l.map((m) => (m.id === move.id ? { ...m, ...row } : m)))
+        } else {
+          const mv = { ...row, id: uid(), household_id: hid, goal_id: f.goal_id, auto_month: null, created_by: userId }
+          await backend.insert('goal_moves', [mv])
+          local('goal_moves', (l) => [...l, mv])
+        }
+      })
+    },
+    async setMoveDone(move, done) {
+      local('goal_moves', (l) => l.map((m) => (m.id === move.id ? { ...m, done } : m)))
+      await guard(() => backend.update('goal_moves', [move.id], { done }))
+    },
+    async deleteMove(move) {
+      await guard(async () => {
+        // apagar o depósito programado de um mês: marca o mês como pulado para não voltar
+        if (move.auto_month && move.auto_month !== 'inicial') {
+          const g = dataRef.current.goals.find((x) => x.id === move.goal_id)
+          if (g) {
+            const skip = [...new Set([...(g.skip_months || []), move.auto_month])]
+            await backend.update('goals', [g.id], { skip_months: skip })
+            local('goals', (l) => l.map((x) => (x.id === g.id ? { ...x, skip_months: skip } : x)))
+          }
+        }
+        await backend.remove('goal_moves', [move.id])
+        local('goal_moves', (l) => l.filter((m) => m.id !== move.id))
       })
     },
 
